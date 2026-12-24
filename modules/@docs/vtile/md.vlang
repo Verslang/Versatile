@@ -1,0 +1,392 @@
+// ═══════════════════════════════════════════════════════════════
+// md.vlang — a small Markdown to HTML renderer, written in Verslang
+// ═══════════════════════════════════════════════════════════════
+// Supports what the docs use:
+//   # headings (with id anchors)    paragraphs        --- rules
+//   ```lang fenced code```           `inline code`     **bold**  *italic*
+//   - / * bullet lists               1. numbered lists > quotes
+//   | tables |                        [links](page.md) (rewritten to site URLs)
+//
+//   declare b = buffer_new()
+//   md_render(b, text, title)        // title: buffer that receives the first "# heading" (or null)
+//   md_static_links = true           // before rendering: links become page.html instead of /page
+
+import "std/buffer"
+import "std/string"
+
+constant MODE_NONE: i32 = 0
+constant MODE_PARA: i32 = 1
+constant MODE_UL: i32 = 2
+constant MODE_OL: i32 = 3
+constant MODE_QUOTE: i32 = 4
+constant MODE_TABLE: i32 = 5
+
+mutable md_static_links: bool = false
+
+// ── helpers ─────────────────────────────────────────────────────
+
+function md_is_space(c: u8) -> bool { return c == ' ' || c == 9 }
+
+// Escape one character for HTML.
+function md_escape_char(b: ptr<Buffer>, c: u8) -> void {
+    if c == '<' { b.append("&lt;") }
+    elif c == '>' { b.append("&gt;") }
+    elif c == '&' { b.append("&amp;") }
+    elif c == '"' { b.append("&quot;") }
+    else { b.append_char(c) }
+}
+
+function md_escape(b: ptr<Buffer>, s: ptr<u8>, n: u64) -> void {
+    mutable i: u64 = 0
+    while i < n {
+        md_escape_char(b, s[i])
+        i = i + 1
+    }
+}
+
+// Heading text -> anchor id: lower case, spaces to '-', drop punctuation.
+function md_slug(b: ptr<Buffer>, s: ptr<u8>, n: u64) -> void {
+    mutable i: u64 = 0
+    mutable last_dash: bool = true
+    while i < n {
+        declare c: u8 = s[i]
+        if char_is_alnum(c) {
+            b.append_char(char_to_lower(c))
+            last_dash = false
+        } elif (c == ' ' || c == '-' || c == '_') && !last_dash {
+            b.append_char('-')
+            last_dash = true
+        }
+        i = i + 1
+    }
+}
+
+// Find byte c in s[from..n); returns n when missing.
+function md_find(s: ptr<u8>, from: u64, n: u64, c: u8) -> u64 {
+    mutable i: u64 = from
+    while i < n {
+        if s[i] == c { return i }
+        i = i + 1
+    }
+    return n
+}
+
+// Write a link target. "page.md#x" -> "/page#x" (server) or "page.html#x" (static).
+function md_href(b: ptr<Buffer>, s: ptr<u8>, n: u64) -> void {
+    mutable is_local: bool = true
+    if n >= 4 && s[0] == 'h' && s[1] == 't' && s[2] == 't' && s[3] == 'p' { is_local = false }
+    if n >= 7 && s[0] == 'm' && s[1] == 'a' && s[2] == 'i' && s[3] == 'l' { is_local = false }
+    if n > 0 && s[0] == '#' { is_local = false }
+    declare hash: u64 = md_find(s, 0, n, '#')
+    mutable stem: u64 = hash
+    declare md: bool = hash >= 3 && s[hash - 3] == '.' && s[hash - 2] == 'm' && s[hash - 1] == 'd'
+    if md { stem = hash - 3 }
+    if is_local && md {
+        if !md_static_links { b.append_char('/') }
+        md_escape(b, s, stem)
+        if md_static_links { b.append(".html") }
+        md_escape(b, s + hash, n - hash)
+        return
+    }
+    md_escape(b, s, n)
+}
+
+// ── inline markup ───────────────────────────────────────────────
+
+function md_inline(b: ptr<Buffer>, s: ptr<u8>, n: u64) -> void {
+    mutable i: u64 = 0
+    while i < n {
+        declare c: u8 = s[i]
+        // `code`
+        if c == '`' {
+            declare end: u64 = md_find(s, i + 1, n, '`')
+            if end < n {
+                b.append("<code>")
+                md_escape(b, s + i + 1, end - i - 1)
+                b.append("</code>")
+                i = end + 1
+                continue
+            }
+        }
+        // **bold**
+        if c == '*' && i + 1 < n && s[i + 1] == '*' {
+            mutable j: u64 = i + 2
+            mutable found: bool = false
+            while j + 1 < n {
+                if s[j] == '*' && s[j + 1] == '*' { found = true; break }
+                j = j + 1
+            }
+            if found && j > i + 2 {
+                b.append("<strong>")
+                md_inline(b, s + i + 2, j - i - 2)
+                b.append("</strong>")
+                i = j + 2
+                continue
+            }
+        }
+        // *italic*  (not "* " which is a literal star)
+        if c == '*' && i + 1 < n && !md_is_space(s[i + 1]) {
+            declare end: u64 = md_find(s, i + 1, n, '*')
+            if end < n && end > i + 1 {
+                b.append("<em>")
+                md_inline(b, s + i + 1, end - i - 1)
+                b.append("</em>")
+                i = end + 1
+                continue
+            }
+        }
+        // [text](url)
+        if c == '[' {
+            declare close: u64 = md_find(s, i + 1, n, ']')
+            if close + 1 < n && s[close + 1] == '(' {
+                declare rp: u64 = md_find(s, close + 2, n, ')')
+                if rp < n {
+                    b.append("<a href=\"")
+                    md_href(b, s + close + 2, rp - close - 2)
+                    b.append("\">")
+                    md_inline(b, s + i + 1, close - i - 1)
+                    b.append("</a>")
+                    i = rp + 1
+                    continue
+                }
+            }
+        }
+        md_escape_char(b, c)
+        i = i + 1
+    }
+}
+
+// ── block structure ─────────────────────────────────────────────
+
+function md_close(b: ptr<Buffer>, mode: i32) -> void {
+    if mode == MODE_PARA { b.append("</p>\n") }
+    elif mode == MODE_UL { b.append("</li></ul>\n") }
+    elif mode == MODE_OL { b.append("</li></ol>\n") }
+    elif mode == MODE_QUOTE { b.append("</p></blockquote>\n") }
+    elif mode == MODE_TABLE { b.append("</tbody></table></div>\n") }
+}
+
+// Number of leading '#' (1..6) followed by a space, else 0.
+function md_heading_level(s: ptr<u8>, n: u64) -> u64 {
+    mutable h: u64 = 0
+    while h < n && s[h] == '#' { h = h + 1 }
+    if h == 0 || h > 6 || h >= n || s[h] != ' ' { return 0 }
+    return h
+}
+
+// "12. item" -> index of the text after "12. ", else 0.
+function md_ordered_item(s: ptr<u8>, n: u64) -> u64 {
+    mutable i: u64 = 0
+    while i < n && char_is_digit(s[i]) { i = i + 1 }
+    if i == 0 || i + 1 >= n || s[i] != '.' || s[i + 1] != ' ' { return 0 }
+    return i + 2
+}
+
+function md_is_rule(s: ptr<u8>, n: u64) -> bool {
+    if n < 3 { return false }
+    mutable i: u64 = 0
+    while i < n {
+        if s[i] != '-' { return false }
+        i = i + 1
+    }
+    return true
+}
+
+// Emit one table row; `tag` is "th" or "td". Leading/trailing '|' optional.
+function md_table_row(b: ptr<Buffer>, s: ptr<u8>, n: u64, tag: ptr<u8>) -> void {
+    mutable i: u64 = 0
+    mutable end: u64 = n
+    if i < end && s[i] == '|' { i = i + 1 }
+    if end > i && s[end - 1] == '|' { end = end - 1 }
+    b.append("<tr>")
+    while i <= end {
+        mutable j: u64 = i
+        // a '|' inside `code` does not split the cell
+        mutable in_code: bool = false
+        while j < end && (s[j] != '|' || in_code) {
+            if s[j] == '`' { in_code = !in_code }
+            j = j + 1
+        }
+        mutable a: u64 = i
+        mutable z: u64 = j
+        while a < z && md_is_space(s[a]) { a = a + 1 }
+        while z > a && md_is_space(s[z - 1]) { z = z - 1 }
+        b.append("<"); b.append(tag); b.append(">")
+        md_inline(b, s + a, z - a)
+        b.append("</"); b.append(tag); b.append(">")
+        i = j + 1
+        if j >= end { break }
+    }
+    b.append("</tr>\n")
+}
+
+function md_is_table_separator(s: ptr<u8>, n: u64) -> bool {
+    mutable i: u64 = 0
+    mutable dashes: u64 = 0
+    while i < n {
+        declare c: u8 = s[i]
+        if c == '-' { dashes = dashes + 1 }
+        elif c != '|' && c != ':' && !md_is_space(c) { return false }
+        i = i + 1
+    }
+    return dashes >= 3
+}
+
+// Render `text` (null-terminated Markdown) into b.
+// The first "# Title" is stored into title_out (if not null) as plain text.
+function md_render(b: ptr<Buffer>, text: ptr<u8>, title_out: ptr<Buffer>) -> void {
+    mutable mode: i32 = MODE_NONE
+    mutable in_code: bool = false
+    mutable table_header: bool = false
+    mutable pos: u64 = 0
+    declare total: u64 = str_len(text)
+    while pos < total {
+        // one line: s[0..n)
+        mutable eol: u64 = md_find(text, pos, total, 10)
+        declare s: ptr<u8> = text + pos
+        mutable n: u64 = eol - pos
+        if n > 0 && s[n - 1] == 13 { n = n - 1 }
+        pos = eol + 1
+
+        // fenced code
+        if n >= 3 && s[0] == '`' && s[1] == '`' && s[2] == '`' {
+            if in_code {
+                b.append("</code></pre>\n")
+                in_code = false
+            } else {
+                md_close(b, mode)
+                mode = MODE_NONE
+                b.append("<pre><code")
+                if n > 3 {
+                    b.append(" class=\"language-")
+                    md_escape(b, s + 3, n - 3)
+                    b.append("\"")
+                }
+                b.append(">")
+                in_code = true
+            }
+            continue
+        }
+        if in_code {
+            md_escape(b, s, n)
+            b.append_char(10)
+            continue
+        }
+
+        // skip leading spaces for block detection
+        mutable ind: u64 = 0
+        while ind < n && md_is_space(s[ind]) { ind = ind + 1 }
+        declare t: ptr<u8> = s + ind
+        declare m: u64 = n - ind
+
+        if m == 0 {
+            md_close(b, mode)
+            mode = MODE_NONE
+            continue
+        }
+
+        declare level: u64 = md_heading_level(t, m)
+        if level > 0 {
+            md_close(b, mode)
+            mode = MODE_NONE
+            declare h: ptr<u8> = t + level + 1
+            declare hn: u64 = m - level - 1
+            if level == 1 && title_out != null && title_out.len == 0 {
+                md_escape(title_out, h, hn)
+            }
+            b.append("<h"); b.append_int(cast<i64>(level)); b.append(" id=\"")
+            md_slug(b, h, hn)
+            b.append("\">")
+            md_inline(b, h, hn)
+            if level > 1 {
+                b.append("<a class=\"anchor\" href=\"#")
+                md_slug(b, h, hn)
+                b.append("\">#</a>")
+            }
+            b.append("</h"); b.append_int(cast<i64>(level)); b.append(">\n")
+            continue
+        }
+
+        if md_is_rule(t, m) {
+            md_close(b, mode)
+            mode = MODE_NONE
+            b.append("<hr>\n")
+            continue
+        }
+
+        // tables
+        if t[0] == '|' {
+            if mode != MODE_TABLE {
+                md_close(b, mode)
+                mode = MODE_TABLE
+                b.append("<div class=\"table\"><table><thead>\n")
+                md_table_row(b, t, m, "th")
+                b.append("</thead><tbody>\n")
+                table_header = true
+                continue
+            }
+            if table_header && md_is_table_separator(t, m) {
+                table_header = false
+                continue
+            }
+            table_header = false
+            md_table_row(b, t, m, "td")
+            continue
+        }
+
+        // > quote
+        if t[0] == '>' {
+            mutable q: u64 = 1
+            if q < m && t[q] == ' ' { q = q + 1 }
+            if mode != MODE_QUOTE {
+                md_close(b, mode)
+                mode = MODE_QUOTE
+                b.append("<blockquote><p>")
+            } else {
+                b.append_char(' ')
+            }
+            md_inline(b, t + q, m - q)
+            continue
+        }
+
+        // - item / * item
+        if m >= 2 && (t[0] == '-' || t[0] == '*') && t[1] == ' ' {
+            if mode != MODE_UL {
+                md_close(b, mode)
+                mode = MODE_UL
+                b.append("<ul><li>")
+            } else {
+                b.append("</li><li>")
+            }
+            md_inline(b, t + 2, m - 2)
+            continue
+        }
+
+        // 1. item
+        declare oi: u64 = md_ordered_item(t, m)
+        if oi > 0 {
+            if mode != MODE_OL {
+                md_close(b, mode)
+                mode = MODE_OL
+                b.append("<ol><li>")
+            } else {
+                b.append("</li><li>")
+            }
+            md_inline(b, t + oi, m - oi)
+            continue
+        }
+
+        // continuation of a list item or a paragraph
+        if mode == MODE_UL || mode == MODE_OL || mode == MODE_PARA {
+            b.append_char(' ')
+            md_inline(b, t, m)
+            continue
+        }
+        md_close(b, mode)
+        mode = MODE_PARA
+        b.append("<p>")
+        md_inline(b, t, m)
+    }
+    if in_code { b.append("</code></pre>\n") }
+    md_close(b, mode)
+}

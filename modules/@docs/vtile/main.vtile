@@ -1,0 +1,248 @@
+§ ═══════════════════════════════════════════════════════════════
+§ @docs/vtile — the vtile documentation site, written as a .vtile file
+§ ═══════════════════════════════════════════════════════════════
+§   vtile module docs:vtile               serve on http://localhost:4411
+§   vtile module docs:vtile run 8000      serve on another port
+§   vtile module docs:vtile build out     write static HTML into ./out
+§
+§ This file shows what vtile is for: the verslang block below compiles to a
+§ native DLL that turns Markdown into HTML (md.vlang, the same renderer the
+§ Verslang site uses), and the versscript block loads that DLL with `cpp`,
+§ lays out the pages and serves them with the `server` module.
+
+verslang {
+    import "std/string"
+    import "std/buffer"
+    import "std/file"
+    import "md.vlang"
+
+    mutable last_result: ptr<u8> = null
+
+    § Next "..." string in a cpp.call argument list ["a","b"], from *pos.
+    function next_arg(args: ptr<u8>, pos: ptr<u64>) -> ptr<u8> {
+        mutable i: u64 = pos[0]
+        while args[i] != 0 && args[i] != '"' { i = i + 1 }
+        if args[i] == 0 { return "" }
+        declare start: u64 = i + 1
+        i = start
+        while args[i] != 0 && args[i] != '"' { i = i + 1 }
+        pos[0] = i + 1
+        return str_slice(args, start, i - start)
+    }
+
+    § render(["C:/path/page.md", "1"]) -> "Title\x1F<html>"   ("1" = static links)
+    § The returned string stays valid until the next call.
+    export function render(args: ptr<u8>) -> ptr<u8> {
+        if last_result != null { memory.free(last_result) }
+        mutable pos: u64 = 0
+        declare path = next_arg(args, address_of(pos))
+        declare flag = next_arg(args, address_of(pos))
+        md_static_links = str_eq(flag, "1")
+        declare size: u64 = 0
+        declare text = file_read_all(path, address_of(size))
+        declare out = buffer_new()
+        if text == null {
+            out.append("\x1F")
+        } else {
+            declare title = buffer_new()
+            declare body = buffer_new()
+            md_render(body, text, title)
+            out.append(title.cstr())
+            out.append_char(31)
+            out.append(body.cstr())
+            title.free()
+            body.free()
+            memory.free(text)
+        }
+        last_result = out.data
+        return last_result
+    }
+
+    § escape(["text"]) -> HTML-escaped text (used for titles in the layout)
+    export function escape(args: ptr<u8>) -> ptr<u8> {
+        if last_result != null { memory.free(last_result) }
+        mutable pos: u64 = 0
+        declare text = next_arg(args, address_of(pos))
+        declare out = buffer_new()
+        md_escape(out, text, str_len(text))
+        last_result = out.data
+        return last_result
+    }
+}
+
+versscript {
+    <settings: commentMode=auto>
+    Permissions {
+        allow file
+        allow net
+        allow cpp
+    }
+    import server
+
+    var MODULE_DIR = env.get("VERS_MODULE_DIR")
+    if (MODULE_DIR == null) { MODULE_DIR = env.get("VTILE_DIR") }
+    var PORT = 4411
+    var LIB = cpp.load(env.get("VTILE_DLL"))
+
+    func pick(paths) {
+        for (var i = 0; i < length(paths); i++) {
+            if (file.exists(paths[i] + "/nav.txt")) { return paths[i] }
+        }
+        return paths[length(paths) - 1]
+    }
+    var PAGES = pick([MODULE_DIR + "/pages", MODULE_DIR + "/../../../docs", "docs"])
+
+    func loadNav() {
+        var nav = []
+        var lines = split(replace(file.read(PAGES + "/nav.txt"), "\r", ""), "\n")
+        for (var i = 0; i < length(lines); i++) {
+            var parts = split(lines[i], "|")
+            if (length(parts) == 3 && !startsWith(lines[i], "#")) {
+                push(nav, {"section": parts[0], "slug": parts[1], "title": parts[2]})
+            }
+        }
+        return nav
+    }
+    var NAV = loadNav()
+
+    func esc(s) { return cpp.call(LIB, "escape", s) }
+
+    func navIndex(slug) {
+        for (var i = 0; i < length(NAV); i++) {
+            if (NAV[i].slug == slug) { return i }
+        }
+        return -1
+    }
+
+    func link(slug, staticLinks) {
+        if (staticLinks) { return slug + ".html" }
+        if (slug == "index") { return "/" }
+        return "/" + slug
+    }
+
+    func layout(title, current, body, staticLinks) {
+        var css = "/style.css"
+        if (staticLinks) { css = "style.css" }
+        var side = []
+        var last = ""
+        for (var i = 0; i < length(NAV); i++) {
+            var e = NAV[i]
+            if (e.section != last) {
+                if (i > 0) { push(side, "</ul>") }
+                push(side, "<h4>" + esc(e.section) + "</h4><ul>")
+                last = e.section
+            }
+            var on = ""
+            if (i == current) { on = " class=\"on\"" }
+            push(side, "<li><a href=\"" + link(e.slug, staticLinks) + "\"" + on + ">" + esc(e.title) + "</a></li>")
+        }
+        push(side, "</ul>")
+        var pager = ""
+        if (current >= 0) {
+            pager = "<nav class=\"pager\">"
+            if (current > 0) {
+                var p = NAV[current - 1]
+                pager = pager + "<a class=\"prev\" href=\"" + link(p.slug, staticLinks) + "\"><small>Previous</small>" + esc(p.title) + "</a>"
+            }
+            if (current + 1 < length(NAV)) {
+                var nx = NAV[current + 1]
+                pager = pager + "<a class=\"next\" href=\"" + link(nx.slug, staticLinks) + "\"><small>Next</small>" + esc(nx.title) + "</a>"
+            }
+            pager = pager + "</nav>"
+        }
+        return join([
+            "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">",
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+            "<title>" + esc(title) + " · vtile docs</title>",
+            "<link rel=\"stylesheet\" href=\"" + css + "\"></head>\n<body class=\"lang-vtile\">\n",
+            "<header class=\"top\"><a class=\"brand\" href=\"" + link("index", staticLinks) + "\"><span class=\"logo\">VT</span>vtile <span class=\"ver\">mixed-language docs</span></a>",
+            "<input id=\"filter\" type=\"search\" placeholder=\"Filter pages  ( / )\" autocomplete=\"off\">",
+            "<nav class=\"family\"><span>Family:</span><a href=\"http://localhost:4410/\">Verslang</a>",
+            "<a href=\"http://localhost:4412/\">Versscript</a><a class=\"on\" href=\"http://localhost:4411/\">vtile</a></nav></header>\n",
+            "<div class=\"layout\"><aside class=\"side\" id=\"side\">", join(side, ""), "</aside>\n",
+            "<main class=\"content\"><article>\n", body, "</article>\n", pager,
+            "<footer>Rendered by a .vtile program: its <code>verslang</code> block (a native DLL) turns Markdown into HTML, ",
+            "its <code>versscript</code> block lays out the page and serves it.</footer>",
+            "</main></div>\n<script>",
+            "const f=document.getElementById('filter');",
+            "f.addEventListener('input',()=>{const q=f.value.toLowerCase();",
+            "document.querySelectorAll('#side li').forEach(li=>{li.style.display=li.textContent.toLowerCase().includes(q)?'':'none'});});",
+            "document.addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement!==f){e.preventDefault();f.focus();}});",
+            "</script></body></html>\n"
+        ], "")
+    }
+
+    func renderPage(slug, staticLinks) {
+        var idx = navIndex(slug)
+        if (idx < 0) { return null }
+        var path = PAGES + "/" + slug + ".md"
+        if (!file.exists(path)) { return null }
+        var flag = "0"
+        if (staticLinks) { flag = "1" }
+        var res = cpp.call(LIB, "render", replace(path, "\\", "/"), flag)   // native Verslang
+        var cut = indexOf(res, chr(31))
+        var title = substring(res, 0, cut)
+        if (title == "") { title = NAV[idx].title }
+        return layout(title, idx, substring(res, cut + 1), staticLinks)
+    }
+
+    func validSlug(s) {
+        if (length(s) == 0 || length(s) > 64) { return false }
+        for (var i = 0; i < length(s); i++) {
+            var c = charAt(s, i)
+            var ok = (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9") || c == "-" || c == "_"
+            if (!ok) { return false }
+        }
+        return true
+    }
+
+    func handle(req, res) {
+        var path = req.path
+        if (path == "/style.css") {
+            return {"status": 200, "type": "text/css; charset=utf-8", "body": file.read(MODULE_DIR + "/style.css")}
+        }
+        if (path == "/favicon.ico") { return {"status": 204, "body": ""} }
+        var slug = substring(path, 1)
+        if (path == "/") { slug = "index" }
+        if (endsWith(slug, ".html")) { slug = substring(slug, 0, length(slug) - 5) }
+        var html = null
+        if (validSlug(slug)) { html = renderPage(slug, false) }
+        println(path + "  " + toString(html != null))
+        if (html == null) {
+            return {"status": 404, "body": layout("Not found", -1, "<h1>Page not found</h1><p>There is no page at <code>" +
+                    esc(path) + "</code>. Pick one from the list on the left.</p>", false)}
+        }
+        return {"status": 200, "body": html}
+    }
+
+    func buildStatic(out) {
+        file.mkdir(out)
+        for (var i = 0; i < length(NAV); i++) {
+            var html = renderPage(NAV[i].slug, true)
+            if (html == null) {
+                println("warning: missing page " + NAV[i].slug)
+            } else {
+                file.write(out + "/" + NAV[i].slug + ".html", html)
+                println("  wrote " + out + "/" + NAV[i].slug + ".html")
+            }
+        }
+        file.write(out + "/style.css", file.read(MODULE_DIR + "/style.css"))
+        println("built " + toString(length(NAV)) + " pages into " + out)
+    }
+
+    var cmd = ""
+    if (length(ARGV) > 0) { cmd = ARGV[0] }
+    if (cmd == "build") {
+        var out = "docs-html"
+        if (length(ARGV) > 1) { out = ARGV[1] }
+        buildStatic(out)
+    } else if (cmd == "help" || cmd == "--help") {
+        println("usage: vtile module docs:vtile [run [port] | build [dir]]")
+    } else {
+        if (cmd == "run" && length(ARGV) > 1) { PORT = toInt(ARGV[1]) }
+        var srv = server.create(PORT, "127.0.0.1")
+        server.route(srv, "GET", "*", handle)
+        println("vtile docs: http://localhost:" + toString(PORT) + "/   (Ctrl+C to stop)")
+        server.start(srv)
+    }
+}
