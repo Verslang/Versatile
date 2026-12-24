@@ -1,0 +1,14 @@
+# Section|slug|Title   (order of the docs site sidebar)
+Start|index|Introduction
+Start|install|Install
+Start|first-file|Your first .vtile file
+Start|cli|Running vtile files
+Guide|blocks|Blocks and how a file runs
+Guide|calling|Calling Verslang from Versscript
+Guide|data|Passing data
+Guide|imports|Imports and files
+Guide|patterns|Patterns
+Reference|std-vtile|std/vtile reference
+Reference|modules|vtile modules and the docs site
+Reference|internals|How it works
+Reference|limitations|Known limitations

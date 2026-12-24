@@ -14,32 +14,22 @@ verslang {
     import "std/string"
     import "std/buffer"
     import "std/file"
+    import "std/vtile"
     import "md.vlang"
 
     mutable last_result: ptr<u8> = null
-
-    § Next "..." string in a cpp.call argument list ["a","b"], from *pos.
-    function next_arg(args: ptr<u8>, pos: ptr<u64>) -> ptr<u8> {
-        mutable i: u64 = pos[0]
-        while args[i] != 0 && args[i] != '"' { i = i + 1 }
-        if args[i] == 0 { return "" }
-        declare start: u64 = i + 1
-        i = start
-        while args[i] != 0 && args[i] != '"' { i = i + 1 }
-        pos[0] = i + 1
-        return str_slice(args, start, i - start)
-    }
 
     § render(["C:/path/page.md", "1"]) -> "Title\x1F<html>"   ("1" = static links)
     § The returned string stays valid until the next call.
     export function render(args: ptr<u8>) -> ptr<u8> {
         if last_result != null { memory.free(last_result) }
-        mutable pos: u64 = 0
-        declare path = next_arg(args, address_of(pos))
-        declare flag = next_arg(args, address_of(pos))
+        declare path = vtile_arg(args, 0)        § std/vtile decodes cpp.call arguments
+        declare flag = vtile_arg(args, 1)
         md_static_links = str_eq(flag, "1")
         declare size: u64 = 0
         declare text = file_read_all(path, address_of(size))
+        memory.free(path)
+        memory.free(flag)
         declare out = buffer_new()
         if text == null {
             out.append("\x1F")
@@ -61,10 +51,10 @@ verslang {
     § escape(["text"]) -> HTML-escaped text (used for titles in the layout)
     export function escape(args: ptr<u8>) -> ptr<u8> {
         if last_result != null { memory.free(last_result) }
-        mutable pos: u64 = 0
-        declare text = next_arg(args, address_of(pos))
+        declare text = vtile_arg(args, 0)
         declare out = buffer_new()
         md_escape(out, text, str_len(text))
+        memory.free(text)
         last_result = out.data
         return last_result
     }
