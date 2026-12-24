@@ -141,8 +141,8 @@ function pool_init(block_size: u64, block_count: u32): PoolRegion {
     pool.is_active = true
 
     § Initialize free list by linking all blocks
-    declare prev: ptr<BlockHeader> = cast<ptr<BlockHeader>>(0)
-    for (declare i: u32 = 0; i < block_count; i = i + 1) {
+    mutable prev: ptr<BlockHeader> = cast<ptr<BlockHeader>>(0)
+    for (mutable i: u32 = 0; i < block_count; i = i + 1) {
         declare offset: u64 = cast<u64>(i) * actual_block_size
         declare header: ptr<BlockHeader> = cast<ptr<BlockHeader>>(cast<u64>(mem) + offset)
 

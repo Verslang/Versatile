@@ -179,13 +179,13 @@ when platform == "windows" {
     function print(msg: ptr<u8>, len: u64): void {
         declare handle: u64 = GetStdHandle(STD_OUTPUT)
         declare written: u32 = 0
-        WriteConsoleA(handle, msg, cast<u32>(len), address_of(written), cast<ptr<u8>>(0))
+        WriteFile(handle, msg, cast<u32>(len), address_of(written), cast<ptr<u8>>(0))
     }
 
     function print_error(msg: ptr<u8>, len: u64): void {
         declare handle: u64 = GetStdHandle(STD_ERROR)
         declare written: u32 = 0
-        WriteConsoleA(handle, msg, cast<u32>(len), address_of(written), cast<ptr<u8>>(0))
+        WriteFile(handle, msg, cast<u32>(len), address_of(written), cast<ptr<u8>>(0))
     }
 
     function read_file(path: ptr<u8>): ptr<u8> {
@@ -219,7 +219,7 @@ when platform == "windows" {
 § --- String Utilities ---
 
 function str_len(s: ptr<u8>): u64 {
-    declare len: u64 = 0
+    mutable len: u64 = 0
     while (dereference(cast<ptr<u8>>(cast<u64>(s) + len)) != 0) {
         len = len + 1
     }
@@ -228,7 +228,7 @@ function str_len(s: ptr<u8>): u64 {
 
 function str_eq(a: ptr<u8>, a_len: u64, b: ptr<u8>, b_len: u64): bool {
     if (a_len != b_len) { return false }
-    for (declare i: u64 = 0; i < a_len; i = i + 1) {
+    for (mutable i: u64 = 0; i < a_len; i = i + 1) {
         if (dereference(cast<ptr<u8>>(cast<u64>(a) + i)) != dereference(cast<ptr<u8>>(cast<u64>(b) + i))) {
             return false
         }
@@ -263,8 +263,8 @@ function print_u32(val: u32): void {
         return
     }
     declare buf: array<u8, 10>
-    declare pos: i32 = 9
-    declare v: u32 = val
+    mutable pos: i32 = 9
+    mutable v: u32 = val
     while (v > 0 && pos >= 0) {
         buf[cast<u64>(pos)] = cast<u8>(48 + (v % 10))
         v = v / 10
@@ -335,7 +335,7 @@ function parse_args(argc: i32, argv: ptr<ptr<u8>>): CompilerOptions {
         opts.format = OutputFormat::PE64
     }
 
-    declare i: i32 = 1  § Skip program name
+    mutable i: i32 = 1  § Skip program name
     while (i < argc) {
         declare arg: ptr<u8> = dereference(cast<ptr<ptr<u8>>>(cast<u64>(argv) + cast<u64>(i) * 8))
         declare arg_len: u64 = str_len(arg)
@@ -525,7 +525,7 @@ function compile(opts: CompilerOptions): i32 {
     § codegen.vlang's instruction emission functions for each AST node
 
     § Step 5: Write output
-    declare output_path: ptr<u8> = opts.output_file
+    mutable output_path: ptr<u8> = opts.output_file
     if (output_path == cast<ptr<u8>>(0)) {
         § Default output name
         when platform == "linux" {

@@ -69,12 +69,13 @@ when platform == "linux" {
 when platform == "windows" {
     external function GetStdHandle(n: i32): u64
     external function WriteConsoleA(h: u64, buf: ptr<u8>, cnt: u32, written: ptr<u32>, reserved: ptr<u8>): bool
+    external function WriteFile(h: u64, buf: ptr<u8>, cnt: u32, written: ptr<u32>, overlapped: ptr<u8>): bool
     external function ExitProcess(code: u32): void
 
     function build_write(fd: i32, buf: ptr<u8>, len: u64): void {
         declare handle: u64 = GetStdHandle(-11)
         declare written: u32 = 0
-        WriteConsoleA(handle, buf, cast<u32>(len), address_of(written), cast<ptr<u8>>(0))
+        WriteFile(handle, buf, cast<u32>(len), address_of(written), cast<ptr<u8>>(0))
     }
 
     function build_exit(code: i32): void {
@@ -85,7 +86,7 @@ when platform == "windows" {
 § --- Print Helpers ---
 
 function build_str_len(s: ptr<u8>): u64 {
-    declare len: u64 = 0
+    mutable len: u64 = 0
     while (dereference(cast<ptr<u8>>(cast<u64>(s) + len)) != 0) {
         len = len + 1
     }

@@ -266,7 +266,7 @@ function linux_copy_file(src: ptr<u8>, dest: ptr<u8>, mode: u64): bool {
 
     § Copy in 4KB chunks
     declare buf: array<u8, 4096>
-    declare bytes_read: i64 = 1
+    mutable bytes_read: i64 = 1
     while (bytes_read > 0) {
         bytes_read = linux_read(cast<i32>(src_fd), cast<ptr<u8>>(address_of(buf)), 4096)
         if (bytes_read > 0) {

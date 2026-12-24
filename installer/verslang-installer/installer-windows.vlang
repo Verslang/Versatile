@@ -10,6 +10,7 @@ directive import "installer-common.vlang"
 § --- Windows API External Functions ---
 external function GetStdHandle(nStdHandle: i32): u64
 external function WriteConsoleA(hConsole: u64, lpBuffer: ptr<u8>, nChars: u32, lpWritten: ptr<u32>, lpReserved: ptr<u8>): i32
+external function WriteFile(hFile: u64, lpBuffer: ptr<u8>, nBytes: u32, lpWritten: ptr<u32>, lpOverlapped: ptr<u8>): i32
 external function CreateDirectoryA(lpPathName: ptr<u8>, lpSecurityAttributes: ptr<u8>): i32
 external function CopyFileA(lpExistingFileName: ptr<u8>, lpNewFileName: ptr<u8>, bFailIfExists: i32): i32
 external function DeleteFileA(lpFileName: ptr<u8>): i32
@@ -65,7 +66,7 @@ function win_init_console(): void {
 
 function win_print(msg: ptr<u8>, len: u32): void {
     declare written: u32 = 0
-    WriteConsoleA(console_handle, msg, len, address_of(written), cast<ptr<u8>>(0))
+    WriteFile(console_handle, msg, len, address_of(written), cast<ptr<u8>>(0))
 }
 
 function win_println(msg: ptr<u8>, len: u32): void {
@@ -91,7 +92,7 @@ function win_create_dir_recursive(path: ptr<u8>): bool {
 }
 
 function win_copy_file(src: ptr<u8>, dest: ptr<u8>, overwrite: bool): bool {
-    declare fail_if_exists: i32 = 1
+    mutable fail_if_exists: i32 = 1
     if (overwrite) {
         fail_if_exists = 0
     }

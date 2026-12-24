@@ -18,9 +18,9 @@ versscript {
         test_count = test_count + 1
         if (cond) {
             pass_count = pass_count + 1
-            print("[PASS] " + name)
+            println("[PASS] " + name)
         } else {
-            print("[FAIL] " + name)
+            println("[FAIL] " + name)
         }
     }
 
@@ -28,11 +28,11 @@ versscript {
         assert(a == b, name)
     }
 
-    print("=== Versatile (.vtile) Test Suite ===")
-    print("")
+    println("=== Versatile (.vtile) Test Suite ===")
+    println("")
 
     § --- Versscript logic tests ---
-    print("--- Versscript Block Tests ---")
+    println("--- Versscript Block Tests ---")
 
     var items = [10, 20, 30, 40, 50]
     var total = reduce(items, func(acc, x) { return acc + x }, 0)
@@ -141,33 +141,29 @@ verslang {
         return width * height
     }
 
-    § Fast integer operations via assembly
-    function fast_popcount(x: u64): u32 {
-        declare count: u32 = 0
-        assembly {
-            popcnt rax, [rbp - 8]
-            mov [rbp - 12], eax
+    § Integer bit operations (plain Verslang: portable, no stack-offset assembly)
+    function fast_popcount(x0: u64): u32 {
+        mutable x: u64 = x0
+        mutable count: u32 = 0
+        while x != 0 {
+            x = x & (x - 1)
+            count = count + 1
         }
         return count
     }
 
     function rotate_left(value: u64, shift: u8): u64 {
-        declare result: u64 = 0
-        assembly {
-            mov rax, [rbp - 8]
-            mov cl, [rbp - 9]
-            rol rax, cl
-            mov [rbp - 17], rax
-        }
-        return result
+        declare s: u64 = cast<u64>(shift) & 63
+        if s == 0 { return value }
+        return (value << s) | (value >> (64 - s))
     }
 
     § Byte-level string hash (FNV-1a)
     function fnv1a_hash(data: ptr<u8>, len: u64): u64 {
         constant FNV_OFFSET: u64 = 14695981039346656037
         constant FNV_PRIME: u64 = 1099511628211
-        declare hash: u64 = FNV_OFFSET
-        for (declare i: u64 = 0; i < len; i = i + 1) {
+        mutable hash: u64 = FNV_OFFSET
+        for (mutable i: u64 = 0; i < len; i = i + 1) {
             declare byte: u8 = dereference(cast<ptr<u8>>(cast<u64>(data) + i))
             hash = hash ^ cast<u64>(byte)
             hash = hash * FNV_PRIME
@@ -177,8 +173,8 @@ verslang {
 
     § CRC32 table-less computation
     function crc32_byte(crc: u32, byte: u8): u32 {
-        declare result: u32 = crc ^ cast<u32>(byte)
-        for (declare bit: i32 = 0; bit < 8; bit = bit + 1) {
+        mutable result: u32 = crc ^ cast<u32>(byte)
+        for (mutable bit: i32 = 0; bit < 8; bit = bit + 1) {
             if ((result & 1) != 0) {
                 result = (result >> 1) ^ 0xEDB88320
             } else {
@@ -194,8 +190,8 @@ verslang {
 § ============================================================================
 
 versscript {
-    print("")
-    print("--- Cross-Language Exchange Tests ---")
+    println("")
+    println("--- Cross-Language Exchange Tests ---")
 
     § Versscript prepares high-level data structures
     var matrix_data = {
@@ -226,8 +222,8 @@ versscript {
 § ============================================================================
 
 versscript {
-    print("")
-    print("--- Mixed Pipeline Tests ---")
+    println("")
+    println("--- Mixed Pipeline Tests ---")
 
     § Simulate a data processing pipeline where:
     § 1. Versscript reads/parses input data
@@ -271,8 +267,8 @@ versscript {
 § ============================================================================
 
 versscript {
-    print("")
-    print("--- Config & Build Pattern Tests ---")
+    println("")
+    println("--- Config & Build Pattern Tests ---")
 
     § Versatile files can define build configurations
     § mixing high-level config with low-level specs
@@ -346,8 +342,8 @@ verslang {
 § ============================================================================
 
 versscript {
-    print("")
-    print("--- Plugin Architecture Tests ---")
+    println("")
+    println("--- Plugin Architecture Tests ---")
 
     § Demonstrate how .vtile files can define plugin interfaces
     § where Versscript defines the API and Verslang implements perf-critical parts
@@ -411,16 +407,16 @@ versscript {
 § ============================================================================
 
 versscript {
-    print("")
-    print("================================================")
-    print("  Versatile (.vtile) Test Suite Results")
-    print("================================================")
-    print("  Total:  " + toString(test_count))
-    print("  Passed: " + toString(pass_count))
-    print("  Failed: " + toString(test_count - pass_count))
-    print("================================================")
+    println("")
+    println("================================================")
+    println("  Versatile (.vtile) Test Suite Results")
+    println("================================================")
+    println("  Total:  " + toString(test_count))
+    println("  Passed: " + toString(pass_count))
+    println("  Failed: " + toString(test_count - pass_count))
+    println("================================================")
     if (test_count == pass_count) {
-        print("  ALL TESTS PASSED!")
+        println("  ALL TESTS PASSED!")
     }
-    print("================================================")
+    println("================================================")
 }

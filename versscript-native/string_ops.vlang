@@ -5,13 +5,13 @@
 § ============================================================================
 
 § These functions are called from the Versscript C++ runtime via FFI
-§ They replace the default C++ implementations with optimized assembly
+§ Plain Verslang (no inline assembly), word-at-a-time where it helps
 
 § --- Exported Functions (callable from Versscript runtime) ---
 
 § Fast string length using SIMD (SSE2)
 function native_strlen(s: ptr<u8>): u64 {
-    declare len: u64 = 0
+    mutable len: u64 = 0
 
     § Check for null pointer
     if (cast<u64>(s) == 0) {
@@ -27,22 +27,17 @@ function native_strlen(s: ptr<u8>): u64 {
         len = len + 1
     }
 
-    § SSE2 bulk scanning: check 16 bytes at a time
-    assembly {
-        pxor xmm0, xmm0      ; zero register for comparison
-    .simd_loop:
-        mov rax, [rbp - 8]    ; s
-        add rax, [rbp - 16]   ; s + len
-        movdqa xmm1, [rax]    ; load 16 bytes (aligned)
-        pcmpeqb xmm1, xmm0   ; compare each byte to 0
-        pmovmskb eax, xmm1    ; move byte mask to eax
-        test eax, eax
-        jnz .simd_found
-        add qword [rbp - 16], 16
-        jmp .simd_loop
-    .simd_found:
-        bsf eax, eax          ; find first set bit = position of null
-        add [rbp - 16], rax   ; add offset
+    § Word-at-a-time scan: 8 bytes per step, using the classic
+    § "has a zero byte" test ((v - 0x0101..) & ~v & 0x8080..) != 0
+    while true {
+        declare v: u64 = dereference(cast<ptr<u64>>(cast<u64>(s) + len))
+        if ((v - 0x0101010101010101) & (~v) & 0x8080808080808080) != 0 {
+            break
+        }
+        len = len + 8
+    }
+    while dereference(cast<ptr<u8>>(cast<u64>(s) + len)) != 0 {
+        len = len + 1
     }
 
     return len
@@ -51,7 +46,7 @@ function native_strlen(s: ptr<u8>): u64 {
 § Fast string comparison (returns 0 if equal, <0 or >0 otherwise)
 function native_strcmp(a: ptr<u8>, b: ptr<u8>, len: u64): i32 {
     § Process 8 bytes at a time for long strings
-    declare i: u64 = 0
+    mutable i: u64 = 0
 
     § Bulk compare 8 bytes at a time
     while (i + 8 <= len) {
@@ -79,9 +74,9 @@ function native_strcmp(a: ptr<u8>, b: ptr<u8>, len: u64): i32 {
 
 § Fast case-insensitive comparison
 function native_strcasecmp(a: ptr<u8>, b: ptr<u8>, len: u64): i32 {
-    for (declare i: u64 = 0; i < len; i = i + 1) {
-        declare ca: u8 = dereference(cast<ptr<u8>>(cast<u64>(a) + i))
-        declare cb: u8 = dereference(cast<ptr<u8>>(cast<u64>(b) + i))
+    for (mutable i: u64 = 0; i < len; i = i + 1) {
+        mutable ca: u8 = dereference(cast<ptr<u8>>(cast<u64>(a) + i))
+        mutable cb: u8 = dereference(cast<ptr<u8>>(cast<u64>(b) + i))
 
         § Convert to lowercase if uppercase ASCII
         if (ca >= 65 && ca <= 90) { ca = ca + 32 }
@@ -102,23 +97,23 @@ function native_strstr(haystack: ptr<u8>, haystack_len: u64,
 
     § Build bad character table
     declare skip_table: array<u64, 256>
-    for (declare c: u32 = 0; c < 256; c = c + 1) {
+    for (mutable c: u32 = 0; c < 256; c = c + 1) {
         § Default skip = needle_len
         § skip_table[c] = needle_len
     }
 
     § Fill skip table from needle
-    for (declare j: u64 = 0; j < needle_len - 1; j = j + 1) {
+    for (mutable j: u64 = 0; j < needle_len - 1; j = j + 1) {
         declare ch: u8 = dereference(cast<ptr<u8>>(cast<u64>(needle) + j))
         § skip_table[ch] = needle_len - 1 - j
     }
 
     § Search
-    declare i: u64 = 0
+    mutable i: u64 = 0
     while (i <= haystack_len - needle_len) {
         § Compare needle right-to-left
-        declare k: u64 = needle_len - 1
-        declare matched: bool = true
+        mutable k: u64 = needle_len - 1
+        mutable matched: bool = true
         loop {
             declare hc: u8 = dereference(cast<ptr<u8>>(cast<u64>(haystack) + i + k))
             declare nc: u8 = dereference(cast<ptr<u8>>(cast<u64>(needle) + k))
@@ -144,34 +139,12 @@ function native_strstr(haystack: ptr<u8>, haystack_len: u64,
 
 § Fast uppercase conversion (in-place, ASCII only)
 function native_to_upper(s: ptr<u8>, len: u64): void {
-    declare i: u64 = 0
-
-    § Process 16 bytes at a time with SSE2 for long strings
-    while (i + 16 <= len) {
-        assembly {
-            mov rax, [rbp - 8]     ; s pointer
-            add rax, [rbp - 16]    ; s + i
-            movdqu xmm0, [rax]     ; load 16 bytes
-
-            ; Create mask for lowercase letters (a-z = 97-122)
-            movdqa xmm1, xmm0
-            movdqa xmm2, xmm0
-
-            ; Subtract 97 (making a=0), compare < 26
-            ; This is simplified; full impl needs proper SIMD compare
-
-            ; For each byte: if >= 97 and <= 122, subtract 32
-            movdqu [rax], xmm0    ; store back
-        }
-        i = i + 16
-    }
-
-    § Scalar remainder
-    while (i < len) {
-        declare c: u8 = dereference(cast<ptr<u8>>(cast<u64>(s) + i))
-        if (c >= 97 && c <= 122) {
-            § Write c - 32 (uppercase) back to the same position
-            § The actual write would use memory.store or pointer write
+    mutable i: u64 = 0
+    while i < len {
+        declare p: ptr<u8> = cast<ptr<u8>>(cast<u64>(s) + i)
+        declare c: u8 = dereference(p)
+        if c >= 97 && c <= 122 {
+            dereference(p) = c - 32
         }
         i = i + 1
     }
@@ -179,11 +152,14 @@ function native_to_upper(s: ptr<u8>, len: u64): void {
 
 § Fast lowercase conversion (in-place, ASCII only)
 function native_to_lower(s: ptr<u8>, len: u64): void {
-    for (declare i: u64 = 0; i < len; i = i + 1) {
-        declare c: u8 = dereference(cast<ptr<u8>>(cast<u64>(s) + i))
-        if (c >= 65 && c <= 90) {
-            § Write c + 32 (lowercase)
+    mutable i: u64 = 0
+    while i < len {
+        declare p: ptr<u8> = cast<ptr<u8>>(cast<u64>(s) + i)
+        declare c: u8 = dereference(p)
+        if c >= 65 && c <= 90 {
+            dereference(p) = c + 32
         }
+        i = i + 1
     }
 }
 
@@ -192,10 +168,10 @@ function native_string_hash(s: ptr<u8>, len: u64): u64 {
     constant FNV_OFFSET: u64 = 14695981039346656037
     constant FNV_PRIME: u64 = 1099511628211
 
-    declare hash: u64 = FNV_OFFSET
+    mutable hash: u64 = FNV_OFFSET
 
     § Process 8 bytes at a time
-    declare i: u64 = 0
+    mutable i: u64 = 0
     while (i + 8 <= len) {
         declare chunk: u64 = dereference(cast<ptr<u64>>(cast<u64>(s) + i))
         hash = hash ^ chunk
@@ -255,8 +231,8 @@ function native_utf8_decode(s: ptr<u8>, index: u64): u32 {
 
 § Count UTF-8 code points in a string
 function native_utf8_count(s: ptr<u8>, byte_len: u64): u64 {
-    declare count: u64 = 0
-    declare i: u64 = 0
+    mutable count: u64 = 0
+    mutable i: u64 = 0
     while (i < byte_len) {
         declare b: u8 = dereference(cast<ptr<u8>>(cast<u64>(s) + i))
         if ((b & 0x80) == 0) {
@@ -283,8 +259,8 @@ structure TrimResult {
 
 function native_trim(s: ptr<u8>, len: u64): TrimResult {
     declare result: TrimResult
-    declare start: u64 = 0
-    declare end_pos: u64 = len
+    mutable start: u64 = 0
+    mutable end_pos: u64 = len
 
     § Trim leading whitespace
     while (start < len) {

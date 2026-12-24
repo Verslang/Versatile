@@ -242,9 +242,9 @@ function draw_sidebar(hdc: ptr<void>) -> void {
     draw_text(hdc, cast<ptr<u8>>(address_of(ver)), 11, 70, 90, CLR_TEXT_DIM, g.fontSmall)
 
     // Step indicators
-    for (declare i: i32 = 0; i < TOTAL_PAGES; i = i + 1) {
+    for (mutable i: i32 = 0; i < TOTAL_PAGES; i = i + 1) {
         declare sy: i32 = 140 + i * 48
-        declare text_color: u32 = CLR_TEXT_DIM
+        mutable text_color: u32 = CLR_TEXT_DIM
 
         if (i < g.currentPage) {
             // Completed step - green
@@ -351,7 +351,7 @@ function draw_welcome_page(hdc: ptr<void>) -> void {
     draw_text(hdc, cast<ptr<u8>>(address_of(sub1)), 47, left, top + 45, CLR_TEXT_SECONDARY, g.fontBody)
 
     // Verslang card
-    declare y: i32 = top + 100
+    mutable y: i32 = top + 100
     draw_round_rect(hdc, left, y, WINDOW_WIDTH - 30, y + 60, 8, CLR_BG_CARD, CLR_ACCENT_GREEN)
     declare vl_name: array<u8, 18> = "Verslang Compiler\0"
     draw_text(hdc, cast<ptr<u8>>(address_of(vl_name)), 17, left + 20, y + 8, CLR_ACCENT_GREEN, g.fontBold)
@@ -387,11 +387,11 @@ function draw_products_page(hdc: ptr<void>) -> void {
     declare sub: array<u8, 35> = "Choose which languages to install.\0"
     draw_text(hdc, cast<ptr<u8>>(address_of(sub)), 34, left, top + 40, CLR_TEXT_SECONDARY, g.fontBody)
 
-    declare y: i32 = top + 90
+    mutable y: i32 = top + 90
 
     // Verslang checkbox card
-    declare vl_fill: u32 = CLR_BG_CARD
-    declare vl_border: u32 = CLR_BORDER
+    mutable vl_fill: u32 = CLR_BG_CARD
+    mutable vl_border: u32 = CLR_BORDER
     if (g.installVerslang == 1) {
         vl_fill = rgb(35, 50, 45)
         vl_border = CLR_ACCENT_GREEN
@@ -419,8 +419,8 @@ function draw_products_page(hdc: ptr<void>) -> void {
     y = y + 95
 
     // Versscript checkbox card
-    declare vs_fill: u32 = CLR_BG_CARD
-    declare vs_border: u32 = CLR_BORDER
+    mutable vs_fill: u32 = CLR_BG_CARD
+    mutable vs_border: u32 = CLR_BORDER
     if (g.installVersscript == 1) {
         vs_fill = rgb(50, 42, 30)
         vs_border = CLR_ACCENT_ORANGE
@@ -452,7 +452,7 @@ function draw_components_page(hdc: ptr<void>) -> void {
     declare title: array<u8, 18> = "Select Components\0"
     draw_text(hdc, cast<ptr<u8>>(address_of(title)), 17, left, top, CLR_WHITE, g.fontTitle)
 
-    declare y: i32 = top + 60
+    mutable y: i32 = top + 60
 
     // Verslang section
     if (g.installVerslang == 1) {
@@ -524,7 +524,7 @@ function draw_location_page(hdc: ptr<void>) -> void {
     declare title: array<u8, 17> = "Install Location\0"
     draw_text(hdc, cast<ptr<u8>>(address_of(title)), 16, left, top, CLR_WHITE, g.fontTitle)
 
-    declare y: i32 = top + 60
+    mutable y: i32 = top + 60
 
     // Verslang path
     if (g.installVerslang == 1) {
@@ -578,7 +578,7 @@ function draw_installing_page(hdc: ptr<void>) -> void {
     declare title: array<u8, 14> = "Installing...\0"
     draw_text(hdc, cast<ptr<u8>>(address_of(title)), 13, left, top, CLR_WHITE, g.fontTitle)
 
-    declare y: i32 = top + 50
+    mutable y: i32 = top + 50
 
     // Status message based on install step
     if (g.installStep == 0) {
@@ -639,7 +639,7 @@ function draw_complete_page(hdc: ptr<void>) -> void {
         declare sub: array<u8, 46> = "The Versatile Language Suite is ready to use.\0"
         draw_text(hdc, cast<ptr<u8>>(address_of(sub)), 45, left, top + 45, CLR_TEXT_SECONDARY, g.fontBody)
 
-        declare y: i32 = top + 100
+        mutable y: i32 = top + 100
         declare cmd_hdr: array<u8, 20> = "Available Commands:\0"
         draw_text(hdc, cast<ptr<u8>>(address_of(cmd_hdr)), 19, left, y, CLR_ACCENT, g.fontBold)
         y = y + 30
@@ -933,7 +933,7 @@ function main() -> i32 {
     // WNDCLASSEXA structure (80 bytes on x64)
     declare wc: array<u8, 80>
     // Zero-init
-    for (declare z: i32 = 0; z < 80; z = z + 1) {
+    for (mutable z: i32 = 0; z < 80; z = z + 1) {
         dereference(cast<ptr<u8>>(cast<u64>(address_of(wc)) + cast<u64>(z))) = 0
     }
     // cbSize = 80

@@ -104,8 +104,8 @@ when platform == "windows" {
 § --- FNV-1a Hash Function ---
 
 function fnv1a_hash(key: ptr<u8>, length: u64): u64 {
-    declare hash: u64 = HASH_OFFSET
-    declare i: u64 = 0
+    mutable hash: u64 = HASH_OFFSET
+    mutable i: u64 = 0
 
     § Process 8 bytes at a time for performance
     while (i + 8 <= length) {
@@ -133,7 +133,7 @@ function fnv1a_hash(key: ptr<u8>, length: u64): u64 {
 § --- Memory Utilities ---
 
 function mem_zero(dest: ptr<u8>, size: u64): void {
-    declare p: u64 = cast<u64>(dest)
+    mutable p: u64 = cast<u64>(dest)
     § Zero 8 bytes at a time
     declare end8: u64 = p + (size & ~7)
     while (p < end8) {
@@ -151,7 +151,7 @@ function mem_zero(dest: ptr<u8>, size: u64): void {
 function mem_copy_bytes(dest: ptr<u8>, src: ptr<u8>, size: u64): void {
     declare d: u64 = cast<u64>(dest)
     declare s: u64 = cast<u64>(src)
-    declare i: u64 = 0
+    mutable i: u64 = 0
     while (i + 8 <= size) {
         dereference(cast<ptr<u64>>(d + i)) = dereference(cast<ptr<u64>>(s + i))
         i = i + 8
@@ -164,7 +164,7 @@ function mem_copy_bytes(dest: ptr<u8>, src: ptr<u8>, size: u64): void {
 
 function keys_equal(a: ptr<u8>, a_len: u64, b: ptr<u8>, b_len: u64): bool {
     if (a_len != b_len) { return false }
-    declare i: u64 = 0
+    mutable i: u64 = 0
     § Compare 8 bytes at a time
     while (i + 8 <= a_len) {
         declare va: u64 = dereference(cast<ptr<u64>>(cast<u64>(a) + i))
@@ -219,10 +219,10 @@ function hashtable_resize(table: ptr<HashTable>, new_capacity: u64): void {
     mem_zero(cast<ptr<u8>>(new_entries), new_alloc)
 
     § Rehash all existing entries
-    declare new_count: u64 = 0
-    declare new_max_probe: u32 = 0
+    mutable new_count: u64 = 0
+    mutable new_max_probe: u32 = 0
 
-    for (declare i: u64 = 0; i < old_capacity; i = i + 1) {
+    for (mutable i: u64 = 0; i < old_capacity; i = i + 1) {
         declare entry: ptr<HashEntry> = cast<ptr<HashEntry>>(
             cast<u64>(old_entries) + i * entry_size
         )
@@ -232,9 +232,9 @@ function hashtable_resize(table: ptr<HashTable>, new_capacity: u64): void {
         }
 
         § Find new position with Robin Hood insertion
-        declare idx: u64 = e.hash & (new_capacity - 1)
-        declare probe: u32 = 0
-        declare inserting: HashEntry = e
+        mutable idx: u64 = e.hash & (new_capacity - 1)
+        mutable probe: u32 = 0
+        mutable inserting: HashEntry = e
         inserting.probe_distance = 0
 
         loop {
@@ -282,7 +282,7 @@ function hashtable_resize(table: ptr<HashTable>, new_capacity: u64): void {
 § --- Insert ---
 
 function hashtable_set(table: ptr<HashTable>, key: ptr<u8>, key_len: u64, value: ptr<u8>, value_size: u64): bool {
-    declare t: HashTable = dereference(table)
+    mutable t: HashTable = dereference(table)
 
     § Check load factor and resize if needed
     declare threshold: u64 = (t.capacity * LOAD_FACTOR_NUM) / LOAD_FACTOR_DEN
@@ -293,12 +293,12 @@ function hashtable_set(table: ptr<HashTable>, key: ptr<u8>, key_len: u64, value:
     }
 
     declare hash: u64 = fnv1a_hash(key, key_len)
-    declare idx: u64 = hash & (t.capacity - 1)
-    declare probe: u32 = 0
+    mutable idx: u64 = hash & (t.capacity - 1)
+    mutable probe: u32 = 0
     declare entry_size: u64 = sizeof(HashEntry)
 
     § Build entry to insert
-    declare new_entry: HashEntry
+    mutable new_entry: HashEntry
     new_entry.key = key
     new_entry.key_length = key_len
     new_entry.value = value
@@ -360,8 +360,8 @@ function hashtable_get(table: ptr<HashTable>, key: ptr<u8>, key_len: u64): HashL
 
     declare t: HashTable = dereference(table)
     declare hash: u64 = fnv1a_hash(key, key_len)
-    declare idx: u64 = hash & (t.capacity - 1)
-    declare probe: u32 = 0
+    mutable idx: u64 = hash & (t.capacity - 1)
+    mutable probe: u32 = 0
     declare entry_size: u64 = sizeof(HashEntry)
 
     loop {
@@ -408,8 +408,8 @@ function hashtable_get(table: ptr<HashTable>, key: ptr<u8>, key_len: u64): HashL
 function hashtable_delete(table: ptr<HashTable>, key: ptr<u8>, key_len: u64): bool {
     declare t: HashTable = dereference(table)
     declare hash: u64 = fnv1a_hash(key, key_len)
-    declare idx: u64 = hash & (t.capacity - 1)
-    declare probe: u32 = 0
+    mutable idx: u64 = hash & (t.capacity - 1)
+    mutable probe: u32 = 0
     declare entry_size: u64 = sizeof(HashEntry)
 
     loop {
@@ -527,9 +527,9 @@ function hashtable_stats(table: ptr<HashTable>): HashStats {
     }
 
     § Calculate average probe distance
-    declare total_probes: u64 = 0
+    mutable total_probes: u64 = 0
     declare entry_size: u64 = sizeof(HashEntry)
-    for (declare i: u64 = 0; i < t.capacity; i = i + 1) {
+    for (mutable i: u64 = 0; i < t.capacity; i = i + 1) {
         declare slot: ptr<HashEntry> = cast<ptr<HashEntry>>(
             cast<u64>(t.entries) + i * entry_size
         )

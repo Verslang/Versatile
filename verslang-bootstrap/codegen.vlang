@@ -224,7 +224,7 @@ function next_label(cg: ptr<CodeGen>): u32 {
 
 § REX prefix
 function emit_rex(cg: ptr<CodeGen>, w: bool, r: u8, x: u8, b: u8): void {
-    declare prefix: u8 = 0x40
+    mutable prefix: u8 = 0x40
     if (w) { prefix = prefix | 0x08 }
     if (r > 7) { prefix = prefix | 0x04 }
     if (x > 7) { prefix = prefix | 0x02 }
@@ -588,7 +588,7 @@ function emit_elf64_header(cg: ptr<CodeGen>, entry_offset: u64): void {
     emit_byte(cg, 0)     § ELFOSABI_NONE
 
     § Padding (8 bytes)
-    for (declare i: i32 = 0; i < 8; i = i + 1) {
+    for (mutable i: i32 = 0; i < 8; i = i + 1) {
         emit_byte(cg, 0)
     }
 
@@ -649,14 +649,14 @@ function emit_pe64_header(cg: ptr<CodeGen>, entry_offset: u64, code_size: u64): 
     emit_byte(cg, 0x4D)  § M
     emit_byte(cg, 0x5A)  § Z
     § ... (minimal DOS header)
-    for (declare i: i32 = 0; i < 58; i = i + 1) {
+    for (mutable i: i32 = 0; i < 58; i = i + 1) {
         emit_byte(cg, 0)
     }
     § e_lfanew: offset to PE header
     emit_u32(cg, 0x80)
 
     § Padding to PE header
-    for (declare j: i32 = 0; j < 64; j = j + 1) {
+    for (mutable j: i32 = 0; j < 64; j = j + 1) {
         emit_byte(cg, 0)
     }
 
@@ -720,7 +720,7 @@ function patch_i32_at(cg: ptr<CodeGen>, offset: u64, value: i32): void {
 function patch_u64_at(cg: ptr<CodeGen>, offset: u64, value: u64): void {
     declare code: ptr<u8> = dereference(cg).buf.code
     declare p: u64 = cast<u64>(code) + offset
-    for (declare i: u64 = 0; i < 8; i = i + 1) {
+    for (mutable i: u64 = 0; i < 8; i = i + 1) {
         dereference(cast<ptr<u8>>(p + i)) = cast<u8>((value >> (i * 8)) & 0xFF)
     }
 }
@@ -730,7 +730,7 @@ function patch_u64_at(cg: ptr<CodeGen>, offset: u64, value: u64): void {
 function emit_string_data(cg: ptr<CodeGen>, source: ptr<u8>, start: u64, length: u64): u64 {
     declare data_offset: u64 = dereference(cg).buf.data_size
     § Skip opening/closing quotes
-    for (declare i: u64 = 1; i < length - 1; i = i + 1) {
+    for (mutable i: u64 = 1; i < length - 1; i = i + 1) {
         declare c: u8 = dereference(cast<ptr<u8>>(cast<u64>(source) + start + i))
         if (c == 92 && i + 1 < length - 1) {
             § Handle escape sequences

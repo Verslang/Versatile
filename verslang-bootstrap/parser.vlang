@@ -129,7 +129,7 @@ structure Parser {
 
 when platform == "linux" {
     function parser_alloc(size: u64): ptr<u8> {
-        declare result: u64
+        mutable result: u64
         assembly {
             "mov rax, 9"
             "xor rdi, rdi"
@@ -172,7 +172,7 @@ function pool_alloc_node(pool: ptr<NodePool>, kind: NodeKind): u32 {
 
     § Zero initialize
     declare p: ptr<u8> = cast<ptr<u8>>(node)
-    for (declare i: u64 = 0; i < sizeof(AstNode); i = i + 1) {
+    for (mutable i: u64 = 0; i < sizeof(AstNode); i = i + 1) {
         dereference(cast<ptr<u8>>(cast<u64>(p) + i)) = 0
     }
 
@@ -434,7 +434,7 @@ function parse_primary(p: ptr<Parser>): u32 {
         parser_expect(p, TokenKind::LeftParen)
         § Parse arguments
         if (parser_peek_kind(p) != TokenKind::RightParen) {
-            declare arg: u32 = parse_expression(p, 0)
+            mutable arg: u32 = parse_expression(p, 0)
             node_add_child(address_of(dereference(p).pool), node_idx, arg)
             while (parser_match(p, TokenKind::Comma)) {
                 arg = parse_expression(p, 0)
@@ -479,7 +479,7 @@ function parse_primary(p: ptr<Parser>): u32 {
 }
 
 function parse_postfix(p: ptr<Parser>, left: u32): u32 {
-    declare result: u32 = left
+    mutable result: u32 = left
 
     loop {
         declare kind: TokenKind = parser_peek_kind(p)
@@ -490,7 +490,7 @@ function parse_postfix(p: ptr<Parser>, left: u32): u32 {
             node_add_child(address_of(dereference(p).pool), call_node, result)
             parser_advance(p)
             if (parser_peek_kind(p) != TokenKind::RightParen) {
-                declare arg: u32 = parse_expression(p, 0)
+                mutable arg: u32 = parse_expression(p, 0)
                 node_add_child(address_of(dereference(p).pool), call_node, arg)
                 while (parser_match(p, TokenKind::Comma)) {
                     arg = parse_expression(p, 0)
@@ -547,7 +547,7 @@ function parse_postfix(p: ptr<Parser>, left: u32): u32 {
 }
 
 function parse_expression(p: ptr<Parser>, min_prec: i32): u32 {
-    declare left: u32 = parse_primary(p)
+    mutable left: u32 = parse_primary(p)
     left = parse_postfix(p, left)
 
     loop {
@@ -789,7 +789,7 @@ function parse_statement(p: ptr<Parser>): u32 {
 § --- Top-Level Declaration Parsing ---
 
 function parse_function(p: ptr<Parser>, is_external: bool): u32 {
-    declare nk: NodeKind = NodeKind::FunctionDecl
+    mutable nk: NodeKind = NodeKind::FunctionDecl
     if (is_external) { nk = NodeKind::ExternalFuncDecl }
     declare node_idx: u32 = pool_alloc_node(address_of(dereference(p).pool), nk)
     declare node: ptr<AstNode> = pool_get_node(address_of(dereference(p).pool), node_idx)

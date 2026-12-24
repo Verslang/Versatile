@@ -240,7 +240,7 @@ function skip_whitespace_and_comments(lex: ptr<Lexer>): void {
         if (c == 47 && lexer_peek_at(lex, 1) == 42) {
             lexer_advance(lex)  § skip /
             lexer_advance(lex)  § skip *
-            declare depth: i32 = 1
+            mutable depth: i32 = 1
             while (depth > 0 && lexer_peek(lex) != 0) {
                 if (lexer_peek(lex) == 47 && lexer_peek_at(lex, 1) == 42) {
                     lexer_advance(lex)
@@ -265,7 +265,7 @@ function skip_whitespace_and_comments(lex: ptr<Lexer>): void {
 § --- Keyword Matching ---
 
 function str_match(src: ptr<u8>, pos: u64, keyword: ptr<u8>, kw_len: u64): bool {
-    for (declare i: u64 = 0; i < kw_len; i = i + 1) {
+    for (mutable i: u64 = 0; i < kw_len; i = i + 1) {
         declare sc: u8 = dereference(cast<ptr<u8>>(cast<u64>(src) + pos + i))
         declare kc: u8 = dereference(cast<ptr<u8>>(cast<u64>(keyword) + i))
         if (sc != kc) { return false }
@@ -439,7 +439,7 @@ function scan_string_token(lex: ptr<Lexer>): Token {
 
     lexer_advance(lex)  § skip opening "
 
-    declare escaped: bool = false
+    mutable escaped: bool = false
     loop {
         declare c: u8 = lexer_peek(lex)
         if (c == 0) {
@@ -595,7 +595,7 @@ function lexer_tokenize_all(
     max_tokens: u64
 ): u64 {
     declare lex: Lexer = lexer_init(source, source_length)
-    declare count: u64 = 0
+    mutable count: u64 = 0
 
     while (count < max_tokens) {
         declare tok: Token = lexer_next_token(address_of(lex))

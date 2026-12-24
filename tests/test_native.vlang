@@ -1,0 +1,51 @@
+§ ============================================================================
+§ Tests for the Versscript native modules (math_engine, string_ops).
+§ Build & run:  verslang tests/test_native.vlang -o build/test_native.exe
+§ Exit code 0 = all passed, otherwise the number of the first failing check.
+§ ============================================================================
+import "../versscript-native/math_engine.vlang"
+import "../versscript-native/string_ops.vlang"
+import "std/io"
+import "std/string"
+
+function near(a: f64, b: f64): bool {
+    declare d: f64 = a - b
+    return d < 0.000001 && d > -0.000001
+}
+
+function main(): i32 {
+    § math_engine
+    if !near(native_sqrt(2.0), SQRT2) { return 1 }
+    if !near(native_sin(PI / 2.0), 1.0) { return 2 }
+    if native_round(2.5) != 3.0 || native_round(-2.5) != -3.0 { return 3 }
+    if native_trunc(-1.7) != -1.0 { return 4 }
+    if native_pow_int(3, 4) != 81 { return 5 }
+    if !near(native_log2(1024.0), 10.0) { return 6 }
+    if native_gcd(84, 36) != 12 || native_lcm(4, 6) != 12 { return 7 }
+    if native_popcount(0xFF00FF) != 16 { return 8 }
+    if native_clz(1) != 63 || native_ctz(8) != 3 || native_clz(0) != 64 { return 9 }
+    mutable a: Vec4d
+    a.x = 1.0
+    a.y = 2.0
+    a.z = 3.0
+    a.w = 4.0
+    if native_vec4d_dot(a, a) != 30.0 { return 10 }
+    mutable rng: PCGState = native_pcg_init(42, 54)
+    declare r1: u32 = native_pcg_next(address_of(rng))
+    declare r2: u32 = native_pcg_next(address_of(rng))
+    if r1 == r2 { return 11 }        § state must advance in place
+    declare f: f64 = native_pcg_float(address_of(rng))
+    if f < 0.0 || f >= 1.0 { return 12 }
+
+    § string_ops
+    declare text: ptr<u8> = str_dup("Hello, Versatile World!")
+    if native_strlen(text) != 23 { return 20 }
+    native_to_upper(text, 23)
+    if str_eq(text, "HELLO, VERSATILE WORLD!") == false { return 21 }
+    native_to_lower(text, 5)
+    if str_eq(text, "hello, VERSATILE WORLD!") == false { return 22 }
+    if native_strlen("") != 0 { return 23 }
+
+    println("native modules: all checks passed")
+    return 0
+}

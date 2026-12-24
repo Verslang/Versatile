@@ -195,8 +195,8 @@ function gcd(a: i64, b: i64): i64 {
 }
 
 function power(base: i64, exp: i32): i64 {
-    declare result: i64 = 1
-    for (declare i: i32 = 0; i < exp; i = i + 1) {
+    mutable result: i64 = 1
+    for (mutable i: i32 = 0; i < exp; i = i + 1) {
         result = result * base
     }
     return result
@@ -207,7 +207,7 @@ function power(base: i64, exp: i32): i64 {
 § ============================================================================
 
 function string_length(str: ptr<u8>): u64 {
-    declare len: u64 = 0
+    mutable len: u64 = 0
     while (dereference(cast<ptr<u8>>(cast<u64>(str) + len)) != 0) {
         len = len + 1
     }
@@ -215,7 +215,7 @@ function string_length(str: ptr<u8>): u64 {
 }
 
 function string_equal(a: ptr<u8>, b: ptr<u8>, len: u64): bool {
-    for (declare i: u64 = 0; i < len; i = i + 1) {
+    for (mutable i: u64 = 0; i < len; i = i + 1) {
         declare ca: u8 = dereference(cast<ptr<u8>>(cast<u64>(a) + i))
         declare cb: u8 = dereference(cast<ptr<u8>>(cast<u64>(b) + i))
         if (ca != cb) {
@@ -230,14 +230,14 @@ function string_equal(a: ptr<u8>, b: ptr<u8>, len: u64): bool {
 § ============================================================================
 
 function memset(dest: ptr<u8>, val: u8, count: u64): void {
-    for (declare i: u64 = 0; i < count; i = i + 1) {
+    for (mutable i: u64 = 0; i < count; i = i + 1) {
         declare target: ptr<u8> = cast<ptr<u8>>(cast<u64>(dest) + i)
         § Store byte at target
     }
 }
 
 function memcpy(dest: ptr<u8>, src: ptr<u8>, count: u64): void {
-    for (declare i: u64 = 0; i < count; i = i + 1) {
+    for (mutable i: u64 = 0; i < count; i = i + 1) {
         declare s: u8 = dereference(cast<ptr<u8>>(cast<u64>(src) + i))
         declare d: ptr<u8> = cast<ptr<u8>>(cast<u64>(dest) + i)
         § Copy byte from src to dest
@@ -394,7 +394,7 @@ function run_control_flow_tests(): void {
 
     § If/else
     declare t1: array<u8, 10> = "if true   "
-    declare if_result: i64 = 0
+    mutable if_result: i64 = 0
     if (true) {
         if_result = 1
     }
@@ -402,8 +402,8 @@ function run_control_flow_tests(): void {
 
     § While loop
     declare t2: array<u8, 10> = "while     "
-    declare sum: i64 = 0
-    declare wi: i32 = 0
+    mutable sum: i64 = 0
+    mutable wi: i32 = 0
     while (wi < 10) {
         sum = sum + cast<i64>(wi)
         wi = wi + 1
@@ -412,17 +412,17 @@ function run_control_flow_tests(): void {
 
     § For loop
     declare t3: array<u8, 10> = "for loop  "
-    declare fsum: i64 = 0
-    for (declare fi: i32 = 1; fi <= 100; fi = fi + 1) {
+    mutable fsum: i64 = 0
+    for (mutable fi: i32 = 1; fi <= 100; fi = fi + 1) {
         fsum = fsum + cast<i64>(fi)
     }
     assert_eq_i64(fsum, 5050, cast<ptr<u8>>(address_of(t3)), 10)
 
     § Nested loops
     declare t4: array<u8, 10> = "nested    "
-    declare ncount: i64 = 0
-    for (declare ni: i32 = 0; ni < 10; ni = ni + 1) {
-        for (declare nj: i32 = 0; nj < 10; nj = nj + 1) {
+    mutable ncount: i64 = 0
+    for (mutable ni: i32 = 0; ni < 10; ni = ni + 1) {
+        for (mutable nj: i32 = 0; nj < 10; nj = nj + 1) {
             ncount = ncount + 1
         }
     }
@@ -447,7 +447,7 @@ function run_control_flow_tests(): void {
 
     § Loop with break
     declare t6: array<u8, 10> = "break     "
-    declare bcount: i64 = 0
+    mutable bcount: i64 = 0
     loop {
         bcount = bcount + 1
         if (bcount == 5) {

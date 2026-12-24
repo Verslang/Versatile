@@ -73,11 +73,11 @@ function print_version(): void {
 § --- Checksum (CRC32) ---
 
 function crc32_update(crc: u32, data: ptr<u8>, len: u64): u32 {
-    declare result: u32 = crc ^ 0xFFFFFFFF
-    for (declare i: u64 = 0; i < len; i = i + 1) {
+    mutable result: u32 = crc ^ 0xFFFFFFFF
+    for (mutable i: u64 = 0; i < len; i = i + 1) {
         declare byte: u8 = dereference(cast<ptr<u8>>(cast<u64>(data) + i))
         result = result ^ cast<u32>(byte)
-        for (declare bit: i32 = 0; bit < 8; bit = bit + 1) {
+        for (mutable bit: i32 = 0; bit < 8; bit = bit + 1) {
             if ((result & 1) != 0) {
                 result = (result >> 1) ^ 0xEDB88320
             } else {
@@ -96,7 +96,7 @@ function verify_checksum(data: ptr<u8>, len: u64, expected: u32): bool {
 § --- String Operations ---
 
 function str_length(s: ptr<u8>): u64 {
-    declare len: u64 = 0
+    mutable len: u64 = 0
     while (dereference(cast<ptr<u8>>(cast<u64>(s) + len)) != 0) {
         len = len + 1
     }
@@ -104,7 +104,7 @@ function str_length(s: ptr<u8>): u64 {
 }
 
 function str_copy(dest: ptr<u8>, src: ptr<u8>, len: u64): void {
-    for (declare i: u64 = 0; i < len; i = i + 1) {
+    for (mutable i: u64 = 0; i < len; i = i + 1) {
         declare byte: u8 = dereference(cast<ptr<u8>>(cast<u64>(src) + i))
         declare target: ptr<u8> = cast<ptr<u8>>(cast<u64>(dest) + i)
         § Write byte to target
@@ -112,7 +112,7 @@ function str_copy(dest: ptr<u8>, src: ptr<u8>, len: u64): void {
 }
 
 function str_equal(a: ptr<u8>, b: ptr<u8>, len: u64): bool {
-    for (declare i: u64 = 0; i < len; i = i + 1) {
+    for (mutable i: u64 = 0; i < len; i = i + 1) {
         declare ca: u8 = dereference(cast<ptr<u8>>(cast<u64>(a) + i))
         declare cb: u8 = dereference(cast<ptr<u8>>(cast<u64>(b) + i))
         if (ca != cb) {
@@ -153,7 +153,7 @@ function update_progress(prog: ptr<InstallProgress>, file_bytes: u64): void {
 
 function print_progress_bar(completed: u32, total: u32): void {
     declare bar_width: u32 = 40
-    declare filled: u32 = 0
+    mutable filled: u32 = 0
     if (total > 0) {
         filled = (completed * bar_width) / total
     }
@@ -161,7 +161,7 @@ function print_progress_bar(completed: u32, total: u32): void {
     declare open: u8 = 91  § '['
     write(1, address_of(open), 1)
 
-    for (declare i: u32 = 0; i < bar_width; i = i + 1) {
+    for (mutable i: u32 = 0; i < bar_width; i = i + 1) {
         if (i < filled) {
             declare block: u8 = 35  § '#'
             write(1, address_of(block), 1)

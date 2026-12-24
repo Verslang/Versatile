@@ -398,7 +398,7 @@ function versatile_install(mode: InstallMode): i32 {
     print_out(cast<ptr<u8>>(address_of(sep)), 44)
 
     § Step 1/N: Install Verslang
-    declare result: i32 = install_verslang_component(plat)
+    mutable result: i32 = install_verslang_component(plat)
     if (result != INSTALL_SUCCESS) { return result }
     print_progress_bar(1, 6)
 

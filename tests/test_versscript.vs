@@ -22,10 +22,10 @@ func assert(condition, name) {
     test_count = test_count + 1
     if (condition) {
         pass_count = pass_count + 1
-        print("[PASS] " + name)
+        println("[PASS] " + name)
     } else {
         fail_count = fail_count + 1
-        print("[FAIL] " + name)
+        println("[FAIL] " + name)
     }
 }
 
@@ -42,8 +42,8 @@ func assert_type(value, expected_type, name) {
 }
 
 func section(title) {
-    print("")
-    print("=== " + title + " ===")
+    println("")
+    println("=== " + title + " ===")
 }
 
 § ============================================================================
@@ -611,18 +611,18 @@ assert(contains(query, "LIMIT 10"), "builder limit")
 § Test Summary
 § ============================================================================
 
-print("")
-print("================================================")
-print("  Versscript Test Suite Results")
-print("================================================")
-print("  Total:  " + toString(test_count))
-print("  Passed: " + toString(pass_count))
-print("  Failed: " + toString(fail_count))
-print("================================================")
+println("")
+println("================================================")
+println("  Versscript Test Suite Results")
+println("================================================")
+println("  Total:  " + toString(test_count))
+println("  Passed: " + toString(pass_count))
+println("  Failed: " + toString(fail_count))
+println("================================================")
 
 if (fail_count == 0) {
-    print("  ALL TESTS PASSED!")
+    println("  ALL TESTS PASSED!")
 } else {
-    print("  SOME TESTS FAILED!")
+    println("  SOME TESTS FAILED!")
 }
-print("================================================")
+println("================================================")

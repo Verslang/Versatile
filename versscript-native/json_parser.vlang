@@ -146,7 +146,7 @@ function scan_string(lex: ptr<JsonLexer>): JsonTokenInfo {
     lexer_advance(lex)
     tok.start = dereference(lex).position
 
-    declare escaped: bool = false
+    mutable escaped: bool = false
     loop {
         declare c: u8 = lexer_advance(lex)
         if (c == 0) {
@@ -223,8 +223,8 @@ function scan_keyword(lex: ptr<JsonLexer>, expected: ptr<u8>, expected_len: u64,
     tok.start = dereference(lex).position
 
     § Verify each character matches
-    declare matched: bool = true
-    for (declare i: u64 = 0; i < expected_len; i = i + 1) {
+    mutable matched: bool = true
+    for (mutable i: u64 = 0; i < expected_len; i = i + 1) {
         declare c: u8 = lexer_advance(lex)
         declare e: u8 = dereference(cast<ptr<u8>>(cast<u64>(expected) + i))
         if (c != e) {
@@ -341,9 +341,9 @@ function next_token(lex: ptr<JsonLexer>): JsonTokenInfo {
 § --- Fast Number Parser ---
 
 function parse_integer(s: ptr<u8>, len: u64): i64 {
-    declare result: i64 = 0
-    declare negative: bool = false
-    declare i: u64 = 0
+    mutable result: i64 = 0
+    mutable negative: bool = false
+    mutable i: u64 = 0
 
     § Check sign
     if (len > 0) {
@@ -369,9 +369,9 @@ function parse_integer(s: ptr<u8>, len: u64): i64 {
 }
 
 function parse_float(s: ptr<u8>, len: u64): f64 {
-    declare result: f64 = 0.0
-    declare negative: bool = false
-    declare i: u64 = 0
+    mutable result: f64 = 0.0
+    mutable negative: bool = false
+    mutable i: u64 = 0
 
     § Check sign
     if (len > 0 && dereference(cast<ptr<u8>>(cast<u64>(s) + 0)) == 45) {
@@ -390,7 +390,7 @@ function parse_float(s: ptr<u8>, len: u64): f64 {
     § Fractional part
     if (i < len && dereference(cast<ptr<u8>>(cast<u64>(s) + i)) == 46) {
         i = i + 1
-        declare factor: f64 = 0.1
+        mutable factor: f64 = 0.1
         while (i < len) {
             declare c: u8 = dereference(cast<ptr<u8>>(cast<u64>(s) + i))
             if (!is_digit(c)) { break }
@@ -405,13 +405,13 @@ function parse_float(s: ptr<u8>, len: u64): f64 {
         declare e: u8 = dereference(cast<ptr<u8>>(cast<u64>(s) + i))
         if (e == 69 || e == 101) {
             i = i + 1
-            declare exp_neg: bool = false
+            mutable exp_neg: bool = false
             if (i < len) {
                 declare sign_c: u8 = dereference(cast<ptr<u8>>(cast<u64>(s) + i))
                 if (sign_c == 45) { exp_neg = true; i = i + 1 }
                 if (sign_c == 43) { i = i + 1 }
             }
-            declare exp_val: i32 = 0
+            mutable exp_val: i32 = 0
             while (i < len) {
                 declare c: u8 = dereference(cast<ptr<u8>>(cast<u64>(s) + i))
                 if (!is_digit(c)) { break }
@@ -419,8 +419,8 @@ function parse_float(s: ptr<u8>, len: u64): f64 {
                 i = i + 1
             }
             § Apply exponent
-            declare multiplier: f64 = 1.0
-            for (declare j: i32 = 0; j < exp_val; j = j + 1) {
+            mutable multiplier: f64 = 1.0
+            for (mutable j: i32 = 0; j < exp_val; j = j + 1) {
                 multiplier = multiplier * 10.0
             }
             if (exp_neg) {
