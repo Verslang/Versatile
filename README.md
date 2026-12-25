@@ -76,6 +76,17 @@ A combined meta-language that embeds both Verslang and Versscript blocks in a si
 
 ---
 
+## Documentation
+
+The vtile manual is in [`docs/`](docs/index.md) (13 pages; every example is a real `.vtile` file run by `tools/doctest.ps1`). It is served by a `.vtile` program, `modules/@docs/vtile/main.vtile`: Verslang renders the Markdown, Versscript serves the pages.
+
+```
+vtile module docs:vtile             http://localhost:4411
+vtile module docs:vtile build out   static HTML
+```
+
+---
+
 ## Building
 
 ### Prerequisites
