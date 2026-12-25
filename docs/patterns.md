@@ -80,8 +80,13 @@ versscript {
 
 ## Fail early when the native part is missing
 
+Loading the file's own part (`VTILE_DLL`) needs no permission. Any other DLL needs `allow cpp`:
+
 ```vtile
 versscript {
+    try { cpp.load("other.dll") } catch (e) { println("without permission: denied") }
+
+    Permissions { allow cpp }
     var lib = cpp.load("does-not-exist.dll")
     if (lib.error != null) {
         println("could not load: code " + lib.code)
@@ -90,6 +95,7 @@ versscript {
 ```
 
 ```text
+without permission: denied
 could not load: code 126
 ```
 

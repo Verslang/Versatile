@@ -52,7 +52,7 @@ true false
 
 | Versscript | Does |
 |---|---|
-| `cpp.load(path)` | load the DLL; returns a handle, or an object with `error` and `code` when it fails |
+| `cpp.load(path)` | load the DLL; returns a handle, or an object with `error` and `code` when it fails. The file's own `VTILE_DLL` needs no permission; other DLLs need `allow cpp` |
 | `cpp.call(handle, "name", a, b, ...)` | call an exported function; every argument is converted to text |
 | `cpp.hasFunction(handle, "name")` | whether the DLL exports that name |
 | `cpp.unload(handle)` | unload the DLL |
